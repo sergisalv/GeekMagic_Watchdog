@@ -59,7 +59,8 @@ class GeekMagicWatchdog:
 
             if self.client.reconnect(
                 self.ssid,
-                self.password
+                self.password,
+                self.wifi_manager
             ):
 
                 print("GeekMagic reconectada")

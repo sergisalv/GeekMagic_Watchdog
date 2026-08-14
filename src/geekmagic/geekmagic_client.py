@@ -1,11 +1,13 @@
 import time
+
 import requests
 
 
 class GeekMagicClient:
 
-    RETRY_INTERVAL = 60  # 1 minuto
     MAX_RETRIES = 10
+    RETRY_INTERVAL = 60
+    REBOOT_DELAY = 60
 
     def __init__(self, ip: str, ap_ip: str):
         self.ip = ip
@@ -23,9 +25,18 @@ class GeekMagicClient:
         except requests.RequestException:
             return False
 
-    def reconnect(self, ssid: str, password: str) -> bool:
+    def reconnect(
+        self,
+        ssid: str,
+        password: str,
+        wifi_manager
+    ) -> bool:
 
         for attempt in range(1, self.MAX_RETRIES + 1):
+
+            # =====================================
+            # ENVIAR CONFIGURACIÓN WIFI
+            # =====================================
 
             print(
                 f"Enviando configuración WiFi "
@@ -44,15 +55,53 @@ class GeekMagicClient:
                     timeout=5
                 )
 
-                if response.status_code == 200:
-                    print("Configuración enviada correctamente")
-                else:
+                if response.status_code != 200:
                     print(
                         f"Error: HTTP {response.status_code}"
                     )
+                    continue
+
+                print(
+                    "Configuración enviada correctamente"
+                )
 
             except requests.RequestException:
-                print("Error enviando configuración WiFi")
+                print(
+                    "Error enviando configuración WiFi"
+                )
+                continue
+
+            # =====================================
+            # ESPERAR ANTES DEL REINICIO
+            # =====================================
+
+            print(
+                f"Esperando {self.REBOOT_DELAY} segundos "
+                "antes de reiniciar GeekMagic..."
+            )
+
+            time.sleep(self.REBOOT_DELAY)
+
+            # =====================================
+            # REINICIAR GEEKMAGIC
+            # =====================================
+
+            print("Reiniciando GeekMagic...")
+
+            try:
+                requests.get(
+                    f"http://{self.ap_ip}/set?reboot=1",
+                    timeout=5
+                )
+
+            except requests.RequestException:
+                # Es normal que la GeekMagic cierre
+                # la conexión al comenzar el reinicio.
+                print("GeekMagic reiniciándose...")
+
+            # =====================================
+            # ESPERAR A QUE TERMINE EL REINICIO
+            # =====================================
 
             print(
                 f"Esperando {self.RETRY_INTERVAL} segundos "
@@ -61,12 +110,42 @@ class GeekMagicClient:
 
             time.sleep(self.RETRY_INTERVAL)
 
+            # =====================================
+            # COMPROBAR GEEKMAGIC
+            # =====================================
+
             if self.is_alive():
-                print("GeekMagic reconectada correctamente")
+
+                print(
+                    "GeekMagic reconectada correctamente"
+                )
+
                 return True
 
-            print("GeekMagic todavía no está conectada")
+            print(
+                "GeekMagic todavía no está conectada"
+            )
 
-        print("No se pudo reconectar la GeekMagic")
+            # =====================================
+            # COMPROBAR GIFTV
+            # =====================================
+
+            if wifi_manager.is_giftv_available():
+
+                print(
+                    "GIFTV sigue disponible. "
+                    "Se volverán a enviar las credenciales."
+                )
+
+            else:
+
+                print(
+                    "GIFTV ya no está disponible. "
+                    "Esperando a que GeekMagic se conecte..."
+                )
+
+        print(
+            "No se pudo reconectar la GeekMagic"
+        )
 
         return False

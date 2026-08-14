@@ -1,5 +1,4 @@
 import subprocess
-import time
 
 
 class WifiManager:
@@ -22,7 +21,7 @@ class WifiManager:
                 ],
                 capture_output=True,
                 text=True,
-                timeout=15
+                timeout=60
             )
 
             if result.returncode == 0:
@@ -41,7 +40,45 @@ class WifiManager:
             return False
 
         except Exception as e:
-            print(f"Error conectando a GIFTV: {e}")
+            print(
+                f"Error conectando a GIFTV: {e}"
+            )
+            return False
+
+    def is_giftv_available(self) -> bool:
+        try:
+            result = subprocess.run(
+                [
+                    "nmcli",
+                    "-t",
+                    "-f",
+                    "SSID",
+                    "device",
+                    "wifi",
+                    "list",
+                    "ifname",
+                    self.interface
+                ],
+                capture_output=True,
+                text=True,
+                timeout=60
+            )
+
+            if result.returncode != 0:
+                return False
+
+            networks = result.stdout.splitlines()
+
+            return self.ssid in networks
+
+        except subprocess.TimeoutExpired:
+            print("Timeout comprobando GIFTV")
+            return False
+
+        except Exception as e:
+            print(
+                f"Error comprobando disponibilidad de GIFTV: {e}"
+            )
             return False
 
     def disconnect_from_giftv(self) -> bool:
@@ -55,7 +92,7 @@ class WifiManager:
                 ],
                 capture_output=True,
                 text=True,
-                timeout=15
+                timeout=60
             )
 
             if result.returncode == 0:
@@ -76,4 +113,10 @@ class WifiManager:
 
         except subprocess.TimeoutExpired:
             print("Timeout desconectando wlan0")
+            return False
+
+        except Exception as e:
+            print(
+                f"Error desconectando wlan0: {e}"
+            )
             return False
